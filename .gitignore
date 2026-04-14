@@ -1,0 +1,205 @@
+# ============================================
+# SmartSense Home - .gitignore
+# ============================================
+
+# ============================================
+# PHP / Backend
+# ============================================
+
+# Composer
+/vendor/
+composer.lock
+composer.phar
+
+# PHP logs
+*.log
+/backend/logs/*.log
+/backend/logs/*.txt
+
+# Configuration files with sensitive data
+/backend/config/config.local.php
+/backend/config/.env
+.env
+.env.local
+
+# Cache
+/backend/cache/*
+/backend/tmp/*
+!/backend/cache/.gitkeep
+!/backend/tmp/.gitkeep
+
+# ============================================
+# Database
+# ============================================
+
+# Database backups
+*.sql.gz
+*.sql.bz2
+/database/backups/*
+!/database/backups/.gitkeep
+
+# Database config (if separate)
+database.ini
+
+# ============================================
+# Frontend
+# ============================================
+
+# Node modules (if using build tools)
+/frontend/node_modules/
+/frontend/package-lock.json
+/frontend/yarn.lock
+
+# Build outputs
+/frontend/dist/
+/frontend/build/
+
+# ============================================
+# IDE / Editors
+# ============================================
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# IntelliJ / PhpStorm
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Eclipse
+.project
+.buildpath
+.settings/
+
+# NetBeans
+nbproject/
+
+# Vim
+*.swp
+*.swo
+*~
+
+# Emacs
+*~
+\#*\#
+.\#*
+
+# ============================================
+# Operating System
+# ============================================
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon
+._*
+.Spotlight-V100
+.Trashes
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+.directory
+.Trash-*
+
+# ============================================
+# ESP32 / Arduino
+# ============================================
+
+# Arduino IDE
+/esp32/**/.build/
+/esp32/**/.vscode/
+/esp32/**/build/
+
+# PlatformIO
+.pio/
+.pioenvs/
+.piolibdeps/
+platformio.ini
+
+# ESP32 binaries
+*.bin
+*.elf
+
+# ============================================
+# Documentation
+# ============================================
+
+# Generated documentation
+/docs/_build/
+/docs/.doctrees/
+
+# ============================================
+# Testing
+# ============================================
+
+# PHPUnit
+/phpunit.xml
+/.phpunit.result.cache
+/phpunit.log
+
+# Test coverage
+/coverage/
+/clover.xml
+
+# ============================================
+# Deployment
+# ============================================
+
+# Deployment scripts with sensitive data
+deploy.sh
+deploy.php
+.htpasswd
+
+# SSH keys
+*.pem
+*.key
+id_rsa*
+
+# ============================================
+# Other
+# ============================================
+
+# Temporary files
+*.tmp
+*.temp
+*.cache
+*.bak
+*.backup
+*.old
+
+# Archives
+*.zip
+*.tar
+*.tar.gz
+*.rar
+*.7z
+
+# Secrets and credentials
+secrets.json
+credentials.json
+.credentials
+
+# Session files
+/backend/sessions/*
+!/backend/sessions/.gitkeep
+
+# Upload directories
+/backend/uploads/*
+!/backend/uploads/.gitkeep
+/frontend/uploads/*
+!/frontend/uploads/.gitkeep
