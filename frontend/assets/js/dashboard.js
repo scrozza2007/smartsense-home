@@ -14,7 +14,7 @@ let dataRefreshInterval = null;
 async function loadDevices() {
     try {
         const response = await API.devices.list();
-        
+
         if (response.success) {
             displayDevices(response.data);
         }
@@ -25,7 +25,7 @@ async function loadDevices() {
 
 function displayDevices(devices) {
     const container = document.getElementById('devicesContainer');
-    
+
     if (devices.length === 0) {
         container.innerHTML = `
             <div class="empty-state">
@@ -36,7 +36,7 @@ function displayDevices(devices) {
         `;
         return;
     }
-    
+
     container.innerHTML = devices.map(device => `
         <div class="device-card ${currentDeviceId === device.id ? 'active' : ''}" 
              onclick="selectDevice(${device.id})">
@@ -57,15 +57,15 @@ function displayDevices(devices) {
 
 function selectDevice(deviceId) {
     currentDeviceId = deviceId;
-    
+
     document.querySelectorAll('.device-card').forEach(card => {
         card.classList.remove('active');
     });
-    
+
     event.currentTarget.classList.add('active');
-    
+
     loadDeviceData(deviceId);
-    
+
     if (dataRefreshInterval) {
         clearInterval(dataRefreshInterval);
     }
@@ -74,14 +74,14 @@ function selectDevice(deviceId) {
 
 async function loadDeviceData(deviceId) {
     const container = document.getElementById('deviceDataContainer');
-    
+
     if (!container) return;
-    
+
     showLoading(container);
-    
+
     try {
         const response = await API.devices.getData(deviceId);
-        
+
         if (response.success) {
             displayDeviceData(response.data);
         }
@@ -92,7 +92,7 @@ async function loadDeviceData(deviceId) {
 
 function displayDeviceData(data) {
     const container = document.getElementById('deviceDataContainer');
-    
+
     if (data.data.length === 0) {
         container.innerHTML = `
             <div class="empty-state">
@@ -103,27 +103,27 @@ function displayDeviceData(data) {
         `;
         return;
     }
-    
+
     const latestValues = {};
     data.data.forEach(item => {
         if (!latestValues[item.sensor_type]) {
             latestValues[item.sensor_type] = item;
         }
     });
-    
+
     let html = `
         <div class="card">
-            <div class="card-title">Latest Readings</div>
-            <div class="devices-grid">
+            <div class="card-title" style="display: flex; justify-content: center; width: 100%; text-align: center;">Latest Readings</div>
+            <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 25px; margin-bottom: 0; width: 100%;">
                 ${Object.values(latestValues).map(item => `
-                    <div class="card" style="text-align: center; border-left: 3px solid var(--primary-500);">
-                        <div style="font-size: 2.5rem; font-weight: 700; color: var(--primary-600); letter-spacing: -0.03em;">
-                            ${item.sensor_value}${item.unit ? '<span style="font-size: 1.25rem; font-weight: 500; color: var(--gray-500); margin-left: 4px;">' + item.unit + '</span>' : ''}
+                    <div class="value-card" style="min-width: 280px; max-width: 350px; flex: 1;">
+                        <div class="value-text">
+                            ${item.sensor_value}${item.unit ? '<span style="font-size: 1.25rem; font-weight: 500; color: var(--text-muted); margin-left: 4px;">' + item.unit + '</span>' : ''}
                         </div>
-                        <div style="color: var(--gray-700); margin-top: 8px; font-weight: 500; font-size: 0.9375rem;">
-                            ${item.sensor_type}
+                        <div class="value-label">
+                            ${item.sensor_type.toUpperCase()}
                         </div>
-                        <div class="text-xs text-gray-500" style="margin-top: 4px;">
+                        <div style="color: var(--text-muted); font-size: 0.8rem; margin-top: 8px;">
                             Updated ${getTimeSince(item.timestamp)}
                         </div>
                     </div>
@@ -131,101 +131,163 @@ function displayDeviceData(data) {
             </div>
         </div>
         
-        <div class="card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-                <div class="card-title" style="margin-bottom: 0;">Data History</div>
-                <button id="refreshDataBtn" class="btn btn-secondary btn-sm" onclick="if(currentDeviceId) loadDeviceData(currentDeviceId)">
-                    <span>↻ Refresh</span>
-                </button>
-            </div>
-            <div style="overflow-x: auto;">
-                <table class="data-table">
-                    <thead>
-                        <tr>
-                            <th>Sensor Type</th>
-                            <th>Value</th>
-                            <th>Time</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        ${data.data.slice(0, 50).map(item => `
-                            <tr>
-                                <td><span style="display: inline-block; padding: 2px 8px; background: var(--gray-100); border-radius: 4px; font-size: 0.875rem;">${item.sensor_type}</span></td>
-                                <td><strong style="color: var(--gray-900);">${item.sensor_value}${item.unit ? ' ' + item.unit : ''}</strong></td>
-                                <td class="text-sm text-gray-600">${formatDate(item.timestamp)}</td>
-                            </tr>
-                        `).join('')}
-                    </tbody>
-                </table>
-            </div>
-            ${data.data.length > 50 ? `<div class="text-sm text-gray-500" style="margin-top: 12px; text-align: center;">Showing 50 most recent readings</div>` : ''}
-        </div>
-        
-        <div class="card">
-            <div class="card-title">Send Command to Device</div>
-            <div class="command-form">
-                <div style="flex: 1;">
-                    <label class="form-label text-sm" for="commandType" style="margin-bottom: 6px;">Command Type</label>
-                    <select id="commandType" class="form-input">
-                        <option value="LED">LED Control</option>
-                        <option value="RELAY">Relay Control</option>
-                        <option value="RESET">System Reset</option>
-                    </select>
-                </div>
-                <div style="flex: 1;">
-                    <label class="form-label text-sm" for="commandValue" style="margin-bottom: 6px;">Value</label>
-                    <input type="text" id="commandValue" class="form-input" placeholder="e.g., ON, OFF, TOGGLE">
-                </div>
-                <div style="flex: 0 0 auto; align-self: flex-end;">
-                    <button id="sendCommandBtn" class="btn btn-primary" onclick="handleSendCommand()">
-                        <span>Send Command</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 25px; width: 100%; margin-top: 25px;">
+            <div class="card" style="flex: 1; min-width: 320px; margin-bottom: 0;">
+                <div class="card-title" style="display: flex; justify-content: space-between; align-items: center;">
+                    <span>Temperature History (°C)</span>
+                    <button class="btn btn-secondary btn-sm" onclick="if(currentDeviceId) loadDeviceData(currentDeviceId)">
+                        <span>↻</span>
                     </button>
                 </div>
+                <div style="position: relative; height: 260px; width: 100%;">
+                    <canvas id="tempChart"></canvas>
+                </div>
             </div>
-            <div class="text-xs text-gray-500" style="margin-top: 12px;">
-                💡 Commands are queued and executed when the device polls the server (every ~5 seconds)
+            <div class="card" style="flex: 1; min-width: 320px; margin-bottom: 0;">
+                <div class="card-title" style="display: flex; justify-content: space-between; align-items: center;">
+                    <span>Humidity History (%)</span>
+                    <button class="btn btn-secondary btn-sm" onclick="if(currentDeviceId) loadDeviceData(currentDeviceId)">
+                        <span>↻</span>
+                    </button>
+                </div>
+                <div style="position: relative; height: 260px; width: 100%;">
+                    <canvas id="humidityChart"></canvas>
+                </div>
             </div>
         </div>
     `;
-    
+
     container.innerHTML = html;
+    initCharts(data.data);
 }
 
-async function handleSendCommand() {
-    if (!currentDeviceId) {
-        showAlert('Please select a device first', 'error');
-        return;
+let tempChartInstance = null;
+let humidityChartInstance = null;
+
+function formatTimeLabel(dateString) {
+    const d = new Date(dateString);
+    return d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+}
+
+function initCharts(sensorData) {
+    // Reverse the data to show it chronologically (oldest to newest)
+    const tempData = sensorData
+        .filter(item => item.sensor_type.toLowerCase().includes('temp'))
+        .reverse();
+
+    const humidityData = sensorData
+        .filter(item => item.sensor_type.toLowerCase().includes('umid') || item.sensor_type.toLowerCase().includes('humid'))
+        .reverse();
+
+    if (tempChartInstance) tempChartInstance.destroy();
+    if (humidityChartInstance) humidityChartInstance.destroy();
+
+    const tempCanvas = document.getElementById('tempChart');
+    if (tempCanvas && tempData.length > 0) {
+        const tempCtx = tempCanvas.getContext('2d');
+        tempChartInstance = new Chart(tempCtx, {
+            type: 'line',
+            data: {
+                labels: tempData.map(item => formatTimeLabel(item.timestamp)),
+                datasets: [{
+                    label: 'Temperature (°C)',
+                    data: tempData.map(item => parseFloat(item.sensor_value)),
+                    borderColor: '#ec4899',
+                    backgroundColor: 'rgba(236, 72, 153, 0.05)',
+                    borderWidth: 2.5,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 3,
+                    pointBackgroundColor: '#ec4899',
+                    pointBorderColor: 'rgba(255, 255, 255, 0.8)',
+                    pointHoverRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                        titleColor: '#f8fafc',
+                        bodyColor: '#f8fafc',
+                        borderColor: 'rgba(255, 255, 255, 0.1)',
+                        borderWidth: 1,
+                        padding: 10,
+                        cornerRadius: 8
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { color: 'rgba(255, 255, 255, 0.03)' },
+                        ticks: { color: '#cbd5e1', font: { family: "'Inter', sans-serif", size: 11, weight: '500' } }
+                    },
+                    y: {
+                        grid: { color: 'rgba(255, 255, 255, 0.03)' },
+                        ticks: { color: '#cbd5e1', font: { family: "'Inter', sans-serif", size: 11, weight: '500' } }
+                    }
+                }
+            }
+        });
     }
-    
-    const commandType = document.getElementById('commandType').value;
-    const commandValue = document.getElementById('commandValue').value.trim();
-    
-    if (!commandValue) {
-        showAlert('Please enter a command value', 'error');
-        return;
-    }
-    
-    // Disable button and show loading state
-    const button = document.getElementById('sendCommandBtn');
-    const originalText = button.innerHTML;
-    button.disabled = true;
-    button.innerHTML = '<span>Sending...</span>';
-    
-    try {
-        const response = await API.devices.sendCommand(currentDeviceId, commandType, commandValue);
-        
-        if (response.success) {
-            showAlert(`Command "${commandType} = ${commandValue}" sent successfully!`, 'success');
-            document.getElementById('commandValue').value = '';
-        }
-    } catch (error) {
-        showAlert(error.message || 'Failed to send command', 'error');
-    } finally {
-        // Re-enable button
-        button.disabled = false;
-        button.innerHTML = originalText;
+
+    const humidityCanvas = document.getElementById('humidityChart');
+    if (humidityCanvas && humidityData.length > 0) {
+        const humidityCtx = humidityCanvas.getContext('2d');
+        humidityChartInstance = new Chart(humidityCtx, {
+            type: 'line',
+            data: {
+                labels: humidityData.map(item => formatTimeLabel(item.timestamp)),
+                datasets: [{
+                    label: 'Humidity (%)',
+                    data: humidityData.map(item => parseFloat(item.sensor_value)),
+                    borderColor: '#3b82f6',
+                    backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                    borderWidth: 2.5,
+                    fill: true,
+                    tension: 0.4,
+                    pointRadius: 3,
+                    pointBackgroundColor: '#3b82f6',
+                    pointBorderColor: 'rgba(255, 255, 255, 0.8)',
+                    pointHoverRadius: 5
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                        titleColor: '#f8fafc',
+                        bodyColor: '#f8fafc',
+                        borderColor: 'rgba(255, 255, 255, 0.1)',
+                        borderWidth: 1,
+                        padding: 10,
+                        cornerRadius: 8
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { color: 'rgba(255, 255, 255, 0.03)' },
+                        ticks: { color: '#cbd5e1', font: { family: "'Inter', sans-serif", size: 11, weight: '500' } }
+                    },
+                    y: {
+                        grid: { color: 'rgba(255, 255, 255, 0.03)' },
+                        ticks: { 
+                            color: '#cbd5e1', 
+                            stepSize: 0.5,
+                            font: { family: "'Inter', sans-serif", size: 11, weight: '500' } 
+                        }
+                    }
+                }
+            }
+        });
     }
 }
+
+
 
 function openAddDeviceModal() {
     document.getElementById('addDeviceModal').classList.add('active');
@@ -241,23 +303,23 @@ function closeAddDeviceModal() {
 }
 
 // Close modal when clicking outside
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', function () {
     loadDevices();
-    
+
     document.getElementById('logoutBtn').addEventListener('click', handleLogout);
     document.getElementById('addDeviceBtn').addEventListener('click', openAddDeviceModal);
     document.getElementById('closeModal').addEventListener('click', closeAddDeviceModal);
     document.getElementById('addDeviceForm').addEventListener('submit', handleAddDevice);
-    
+
     // Close modal on backdrop click
-    document.getElementById('addDeviceModal').addEventListener('click', function(e) {
+    document.getElementById('addDeviceModal').addEventListener('click', function (e) {
         if (e.target === this) {
             closeAddDeviceModal();
         }
     });
-    
+
     // Close modal with ESC key
-    document.addEventListener('keydown', function(e) {
+    document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
             const modal = document.getElementById('addDeviceModal');
             if (modal.classList.contains('active')) {
@@ -265,31 +327,31 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         }
     });
-    
+
     setInterval(loadDevices, 30000);
 });
 
 async function handleAddDevice(e) {
     e.preventDefault();
-    
+
     const deviceName = document.getElementById('newDeviceName').value.trim();
     const deviceType = document.getElementById('newDeviceType').value;
     const description = document.getElementById('newDeviceDescription').value.trim();
-    
+
     if (!deviceName) {
         showAlert('Please enter a device name', 'error');
         return;
     }
-    
+
     // Disable form and show loading
     const button = e.target.querySelector('button[type="submit"]');
     const originalText = button.innerHTML;
     button.disabled = true;
     button.innerHTML = '<span>Creating...</span>';
-    
+
     try {
         const response = await API.devices.create(deviceName, deviceType, description);
-        
+
         if (response.success) {
             // Show success with custom styled modal
             showTokenModal(response.data.device_token, deviceName);
@@ -317,10 +379,10 @@ function showTokenModal(token, deviceName) {
                 <div class="alert alert-success" style="margin-bottom: 16px;">
                     "${deviceName}" has been added to your devices
                 </div>
-                <p style="color: var(--gray-600); margin-bottom: 16px; font-size: 0.9375rem;">
+                <p style="color: var(--text-muted); margin-bottom: 16px; font-size: 0.9375rem;">
                     Save this device token for your ESP32 configuration. You won't be able to see it again!
                 </p>
-                <div style="background: var(--gray-50); border: 2px dashed var(--gray-300); border-radius: var(--radius-md); padding: 16px; font-family: 'Courier New', monospace; font-size: 0.875rem; word-break: break-all; color: var(--gray-800);">
+                <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: var(--radius-md); padding: 16px; font-family: 'Courier New', monospace; font-size: 0.875rem; word-break: break-all; color: var(--primary-color);">
                     ${token}
                 </div>
             </div>
@@ -335,7 +397,7 @@ function showTokenModal(token, deviceName) {
         </div>
     `;
     document.body.appendChild(modal);
-    
+
     // Auto focus on copy button
     modal.querySelector('.btn-primary').focus();
 }

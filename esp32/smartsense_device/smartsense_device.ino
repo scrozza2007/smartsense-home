@@ -1,56 +1,227 @@
 /**
  * SmartSense Home - ESP32-C3 Super Mini Client
  * 
- * This sketch connects an ESP32-C3 to WiFi and communicates
- * with the SmartSense Home backend via HTTP REST API.
- * 
  * Features:
+ * - Captive Portal for WiFi & Token configuration
+ * - Automatic Network Scan
  * - WiFi connection
  * - Send sensor data (temperature, humidity, LED status)
- * - Receive and execute commands (LED control)
- * - Automatic reconnection
  * 
  * Hardware:
  * - ESP32-C3 Super Mini
- * - DHT22 sensor (optional) on pin GPIO4
+ * - DHT22 sensor on pin GPIO10
  * - LED on built-in pin GPIO8
- * 
- * @version 1.0.0
- * @author SmartSense Team
  */
 
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
+#include <WebServer.h>
+#include <DNSServer.h>
+#include <Preferences.h>
+#include <DHT.h>
 
 // ============================================
-// CONFIGURATION - MODIFY THESE VALUES
+// CONFIGURATION
 // ============================================
 
-// WiFi credentials
-const char* WIFI_SSID = "YOUR_WIFI_SSID";
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
+const int LED_PIN = 8;
+const int SENSOR_PIN = 10;
+#define DHT_TYPE DHT11
+DHT dht(SENSOR_PIN, DHT_TYPE);
 
-// API configuration
-const char* API_BASE_URL = "http://YOUR_SERVER_IP/smartsense-home/backend/api";
-const char* DEVICE_TOKEN = "YOUR_DEVICE_TOKEN_HERE";
-
-// Hardware pins
-const int LED_PIN = 8;  // Built-in LED on ESP32-C3 Super Mini
-const int SENSOR_PIN = 4;  // Optional: DHT22 or other sensor
-
-// Timing configuration
 const unsigned long DATA_SEND_INTERVAL = 30000;  // Send data every 30 seconds
-const unsigned long COMMAND_CHECK_INTERVAL = 5000;  // Check commands every 5 seconds
 
 // ============================================
 // GLOBAL VARIABLES
 // ============================================
 
 unsigned long lastDataSendTime = 0;
-unsigned long lastCommandCheckTime = 0;
-bool ledState = false;
 int failedConnectionAttempts = 0;
+
+String wifi_ssid = "";
+String wifi_password = "";
+String device_token = "";
+String server_ip = "";
+bool configMode = false;
+
+String getApiBaseUrl() {
+    return "http://" + server_ip + "/smarthome/smartsense-home/backend/api";
+}
+
+WebServer server(80);
+DNSServer dnsServer;
+Preferences preferences;
+
+const byte DNS_PORT = 53;
+const char* AP_NAME = "SmartSense-Setup";
+
+// ============================================
+// CAPTIVE PORTAL HTML (RENEWED)
+// ============================================
+const char* htmlPage = R"=====(
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SmartSense Setup</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --glass-bg: rgba(30, 41, 59, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: var(--bg-color);
+            background-image: radial-gradient(circle at top right, #1e1b4b 0%, transparent 40%),
+                              radial-gradient(circle at bottom left, #0f172a 0%, transparent 40%);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 400px;
+            padding: 40px 30px;
+            margin: 20px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        h2 {
+            margin: 0 0 10px 0;
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        p { margin: 0; color: var(--text-muted); font-size: 14px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        input { 
+            width: 100%; padding: 14px 16px; 
+            background: rgba(15, 23, 42, 0.6); 
+            border: 1px solid var(--glass-border); 
+            border-radius: 10px; 
+            color: var(--text-main); 
+            font-size: 15px; 
+            box-sizing: border-box; 
+            transition: all 0.3s ease;
+        }
+        input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.3); }
+        button { 
+            width: 100%; padding: 16px; 
+            background: linear-gradient(135deg, #3b82f6, #6366f1); 
+            color: white; 
+            border: none; 
+            border-radius: 10px; 
+            font-size: 16px; font-weight: 600; 
+            cursor: pointer; 
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+        button:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -10px rgba(99, 102, 241, 0.6); }
+        button:active { transform: translateY(0); }
+        .footer { margin-top: 25px; text-align: center; font-size: 12px; color: var(--text-muted); opacity: 0.7; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>SmartSense</h2>
+            <p>Device Configuration</p>
+        </div>
+        <form action="/save" method="POST">
+            <div class="form-group">
+                <label for="ssid">WiFi Network</label>
+                <input type="text" id="ssid" name="ssid" required placeholder="Enter WiFi SSID">
+            </div>
+            <div class="form-group">
+                <label for="password">WiFi Password</label>
+                <input type="password" id="password" name="password" placeholder="Enter WiFi Password">
+            </div>
+            <div class="form-group">
+                <label for="token">Device Token</label>
+                <input type="text" id="token" name="token" required placeholder="Paste Device Token">
+            </div>
+            <button type="submit">Connect Device</button>
+        </form>
+        <div class="footer">Powered by SmartSense Home</div>
+    </div>
+</body>
+</html>
+)=====";
+
+// ============================================
+// NETWORK SCAN FOR SERVER
+// ============================================
+
+void scanForServer() {
+    Serial.println("\n--- Starting Network Scan for SmartSense Server ---");
+    Serial.println("Scanning local network for the backend API. This might take ~1 minute...");
+    
+    IPAddress localIP = WiFi.localIP();
+    
+    for (int i = 1; i < 255; i++) {
+        IPAddress targetIP = localIP;
+        targetIP[3] = i;
+        
+        if (targetIP == localIP) continue;
+        
+        Serial.print("Checking ");
+        Serial.print(targetIP.toString());
+        Serial.print("... ");
+        
+        WiFiClient client;
+        if (client.connect(targetIP, 80, 800)) {
+            client.stop();
+            Serial.print("Port 80 open! Verifying... ");
+            
+            HTTPClient http;
+            // Ping send_data.php which will return 405 (Method Not Allowed) or 401 if we use GET
+            String targetUrl = "http://" + targetIP.toString() + "/smarthome/smartsense-home/backend/api/device/send_data.php";
+            http.begin(targetUrl);
+            http.setTimeout(1000);
+            http.addHeader("Device-Token", device_token.c_str());
+            
+            int httpCode = http.GET();
+            http.end();
+            
+            // 405 means Method Not Allowed (since send_data expects POST), 401 means Unauthorized
+            if (httpCode == 200 || httpCode == 401 || httpCode == 405) {
+                Serial.println("FOUND!");
+                server_ip = targetIP.toString();
+                preferences.putString("server_ip", server_ip);
+                Serial.println("Server IP saved: " + server_ip);
+                return;
+            } else {
+                Serial.println("Not our API.");
+            }
+        } else {
+            Serial.println("Timeout");
+        }
+    }
+    
+    Serial.println("Scan complete. Server not found.");
+}
 
 // ============================================
 // SETUP
@@ -67,10 +238,30 @@ void setup() {
     pinMode(LED_PIN, OUTPUT);
     digitalWrite(LED_PIN, LOW);
     
-    connectToWiFi();
+    dht.begin();
     
-    Serial.println("\nDevice initialized successfully!");
-    Serial.println("Starting main loop...\n");
+    // Load saved credentials
+    preferences.begin("smartsense", false);
+    wifi_ssid = preferences.getString("ssid", "");
+    wifi_password = preferences.getString("password", "");
+    device_token = preferences.getString("token", "");
+    server_ip = preferences.getString("server_ip", "");
+    
+    if (wifi_ssid == "" || device_token == "") {
+        Serial.println("Missing configuration. Starting Captive Portal...");
+        startCaptivePortal();
+    } else {
+        if (!connectToWiFi()) {
+            Serial.println("Failed to connect to WiFi. Starting Captive Portal...");
+            startCaptivePortal();
+        } else {
+            if (server_ip == "") {
+                scanForServer();
+            }
+            Serial.println("\nDevice initialized successfully!");
+            Serial.println("Starting main loop...\n");
+        }
+    }
 }
 
 // ============================================
@@ -78,40 +269,100 @@ void setup() {
 // ============================================
 
 void loop() {
+    if (configMode) {
+        dnsServer.processNextRequest();
+        server.handleClient();
+        return;
+    }
+
     if (WiFi.status() != WL_CONNECTED) {
         Serial.println("WiFi disconnected! Reconnecting...");
-        connectToWiFi();
-        return;
+        if (!connectToWiFi()) {
+            return;
+        }
     }
     
     unsigned long currentMillis = millis();
+    
+    if (server_ip == "") {
+        static unsigned long lastScan = 0;
+        if (currentMillis - lastScan > 60000) { // Retry scan every 60s
+            scanForServer();
+            lastScan = millis();
+        }
+        return; // Skip data send if no server IP
+    }
     
     if (currentMillis - lastDataSendTime >= DATA_SEND_INTERVAL) {
         sendSensorData();
         lastDataSendTime = currentMillis;
     }
     
-    if (currentMillis - lastCommandCheckTime >= COMMAND_CHECK_INTERVAL) {
-        checkForCommands();
-        lastCommandCheckTime = currentMillis;
-    }
-    
     delay(100);
+}
+
+// ============================================
+// CAPTIVE PORTAL LOGIC
+// ============================================
+
+void startCaptivePortal() {
+    configMode = true;
+    WiFi.mode(WIFI_AP);
+    WiFi.softAP(AP_NAME);
+    
+    Serial.print("Access Point started: ");
+    Serial.println(AP_NAME);
+    Serial.print("IP Address: ");
+    Serial.println(WiFi.softAPIP());
+    
+    dnsServer.start(DNS_PORT, "*", WiFi.softAPIP());
+    
+    server.on("/", HTTP_GET, []() {
+        server.send(200, "text/html", htmlPage);
+    });
+    
+    server.on("/save", HTTP_POST, []() {
+        String new_ssid = server.arg("ssid");
+        String new_password = server.arg("password");
+        String new_token = server.arg("token");
+        
+        preferences.putString("ssid", new_ssid);
+        preferences.putString("password", new_password);
+        preferences.putString("token", new_token);
+        
+        // Reset server IP so it re-scans on the new network
+        preferences.putString("server_ip", "");
+        server_ip = "";
+        
+        String responseHtml = "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'><style>body{background:#0f172a;color:#f8fafc;font-family:sans-serif;text-align:center;padding:50px;}h2{color:#3b82f6;}</style></head><body><h2>Settings Saved!</h2><p>Device is restarting and will try to connect to <b>" + new_ssid + "</b>.</p></body></html>";
+        server.send(200, "text/html", responseHtml);
+        
+        delay(2000);
+        ESP.restart();
+    });
+    
+    server.onNotFound([]() {
+        server.sendHeader("Location", "/", true);
+        server.send(302, "text/plain", "");
+    });
+    
+    server.begin();
+    Serial.println("HTTP server started.");
 }
 
 // ============================================
 // WiFi CONNECTION
 // ============================================
 
-void connectToWiFi() {
+bool connectToWiFi() {
     Serial.print("Connecting to WiFi: ");
-    Serial.println(WIFI_SSID);
+    Serial.println(wifi_ssid);
     
     WiFi.mode(WIFI_STA);
-    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+    WiFi.begin(wifi_ssid.c_str(), wifi_password.c_str());
     
     int attempts = 0;
-    while (WiFi.status() != WL_CONNECTED && attempts < 30) {
+    while (WiFi.status() != WL_CONNECTED && attempts < 20) {
         delay(500);
         Serial.print(".");
         attempts++;
@@ -125,13 +376,15 @@ void connectToWiFi() {
         Serial.print(WiFi.RSSI());
         Serial.println(" dBm\n");
         failedConnectionAttempts = 0;
+        return true;
     } else {
         Serial.println("\nWiFi connection failed!");
         failedConnectionAttempts++;
         if (failedConnectionAttempts >= 3) {
-            Serial.println("Too many failed attempts. Restarting...");
-            ESP.restart();
+            Serial.println("Too many failed attempts. Falling back to Captive Portal...");
+            startCaptivePortal();
         }
+        return false;
     }
 }
 
@@ -144,16 +397,20 @@ void sendSensorData() {
     
     Serial.println("--- Sending Sensor Data ---");
     
-    float temperature = readTemperature();
-    float humidity = readHumidity();
-    String ledStatus = ledState ? "ON" : "OFF";
+    float temperature = dht.readTemperature();
+    float humidity = dht.readHumidity();
+    
+    if (isnan(temperature) || isnan(humidity)) {
+        Serial.println("Failed to read from DHT sensor!");
+        return;
+    }
     
     HTTPClient http;
-    String url = String(API_BASE_URL) + "/device/send_data.php";
+    String url = getApiBaseUrl() + "/device/send_data.php";
     
     http.begin(url);
     http.addHeader("Content-Type", "application/json");
-    http.addHeader("Device-Token", DEVICE_TOKEN);
+    http.addHeader("Device-Token", device_token.c_str());
     
     StaticJsonDocument<512> doc;
     JsonArray readings = doc.createNestedArray("readings");
@@ -167,11 +424,6 @@ void sendSensorData() {
     hum["sensor_type"] = "humidity";
     hum["sensor_value"] = String(humidity, 0);
     hum["unit"] = "%";
-    
-    JsonObject led = readings.createNestedObject();
-    led["sensor_type"] = "led_status";
-    led["sensor_value"] = ledStatus;
-    led["unit"] = "";
     
     String jsonData;
     serializeJson(doc, jsonData);
@@ -193,154 +445,3 @@ void sendSensorData() {
     http.end();
     Serial.println();
 }
-
-// ============================================
-// CHECK FOR COMMANDS
-// ============================================
-
-void checkForCommands() {
-    if (WiFi.status() != WL_CONNECTED) return;
-    
-    HTTPClient http;
-    String url = String(API_BASE_URL) + "/device/get_commands.php";
-    
-    http.begin(url);
-    http.addHeader("Device-Token", DEVICE_TOKEN);
-    
-    int httpResponseCode = http.GET();
-    
-    if (httpResponseCode == 200) {
-        String response = http.getString();
-        
-        StaticJsonDocument<1024> doc;
-        DeserializationError error = deserializeJson(doc, response);
-        
-        if (!error) {
-            bool success = doc["success"];
-            
-            if (success) {
-                JsonArray commands = doc["data"]["commands"];
-                int count = doc["data"]["count"];
-                
-                if (count > 0) {
-                    Serial.println("--- Received Commands ---");
-                    Serial.print("Count: ");
-                    Serial.println(count);
-                    
-                    for (JsonObject command : commands) {
-                        int commandId = command["id"];
-                        String commandType = command["command_type"].as<String>();
-                        String commandValue = command["command_value"].as<String>();
-                        
-                        Serial.print("Executing: ");
-                        Serial.print(commandType);
-                        Serial.print(" = ");
-                        Serial.println(commandValue);
-                        
-                        executeCommand(commandType, commandValue);
-                        updateCommandStatus(commandId, "executed", "");
-                    }
-                    
-                    Serial.println();
-                }
-            }
-        }
-    } else if (httpResponseCode != 401) {
-        Serial.print("Error checking commands. Code: ");
-        Serial.println(httpResponseCode);
-    }
-    
-    http.end();
-}
-
-// ============================================
-// EXECUTE COMMAND
-// ============================================
-
-void executeCommand(String type, String value) {
-    if (type == "LED") {
-        if (value == "ON") {
-            digitalWrite(LED_PIN, HIGH);
-            ledState = true;
-            Serial.println("✓ LED turned ON");
-        } else if (value == "OFF") {
-            digitalWrite(LED_PIN, LOW);
-            ledState = false;
-            Serial.println("✓ LED turned OFF");
-        } else if (value == "TOGGLE") {
-            ledState = !ledState;
-            digitalWrite(LED_PIN, ledState ? HIGH : LOW);
-            Serial.println(ledState ? "✓ LED toggled ON" : "✓ LED toggled OFF");
-        }
-    } else if (type == "RESET") {
-        Serial.println("✓ Resetting device...");
-        delay(1000);
-        ESP.restart();
-    } else {
-        Serial.println("✗ Unknown command type: " + type);
-    }
-}
-
-// ============================================
-// UPDATE COMMAND STATUS
-// ============================================
-
-void updateCommandStatus(int commandId, String status, String errorMsg) {
-    HTTPClient http;
-    String url = String(API_BASE_URL) + "/device/update_command.php";
-    
-    http.begin(url);
-    http.addHeader("Content-Type", "application/json");
-    http.addHeader("Device-Token", DEVICE_TOKEN);
-    
-    StaticJsonDocument<256> doc;
-    doc["command_id"] = commandId;
-    doc["status"] = status;
-    if (errorMsg.length() > 0) {
-        doc["error_message"] = errorMsg;
-    }
-    
-    String jsonData;
-    serializeJson(doc, jsonData);
-    
-    http.POST(jsonData);
-    http.end();
-}
-
-// ============================================
-// SENSOR READING FUNCTIONS
-// ============================================
-
-float readTemperature() {
-    // Simulated temperature reading
-    // Replace with actual sensor code (e.g., DHT22)
-    return 20.0 + (random(0, 100) / 10.0);
-}
-
-float readHumidity() {
-    // Simulated humidity reading
-    // Replace with actual sensor code (e.g., DHT22)
-    return 50.0 + (random(0, 200) / 10.0);
-}
-
-// ============================================
-// EXAMPLE: DHT22 SENSOR INTEGRATION
-// ============================================
-/*
-#include <DHT.h>
-#define DHT_TYPE DHT22
-DHT dht(SENSOR_PIN, DHT_TYPE);
-
-// In setup():
-dht.begin();
-
-float readTemperature() {
-    float temp = dht.readTemperature();
-    return isnan(temp) ? 0.0 : temp;
-}
-
-float readHumidity() {
-    float hum = dht.readHumidity();
-    return isnan(hum) ? 0.0 : hum;
-}
-*/
