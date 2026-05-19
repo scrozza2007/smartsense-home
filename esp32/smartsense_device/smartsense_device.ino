@@ -46,7 +46,7 @@ String server_ip = "";
 bool configMode = false;
 
 String getApiBaseUrl() {
-    return "http://" + server_ip + "/smarthome/smartsense-home/backend/api";
+    return "http://" + server_ip + "/smartsense-home/backend/api";
 }
 
 WebServer server(80);
@@ -197,7 +197,7 @@ void scanForServer() {
             
             HTTPClient http;
             // Ping send_data.php which will return 405 (Method Not Allowed) or 401 if we use GET
-            String targetUrl = "http://" + targetIP.toString() + "/smarthome/smartsense-home/backend/api/device/send_data.php";
+            String targetUrl = "http://" + targetIP.toString() + "smartsense-home/backend/api/device/send_data.php";
             http.begin(targetUrl);
             http.setTimeout(1000);
             http.addHeader("Device-Token", device_token.c_str());
