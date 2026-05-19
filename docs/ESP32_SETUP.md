@@ -190,6 +190,12 @@ Erase All Flash Before Sketch Upload: "Disabled"
 3. You should see: "Hard resetting via RTS pin..."
 4. Upload complete! ✅
 
+### Step 5: Complete Captive Portal Setup
+
+1. Complete the captive portal form with the WiFi credentials.
+2. Wait until your PC or phone is connected to your WiFi network.
+3. After the connection is active, restart the ESP32 module by unplugging it from power and plugging it back in.
+
 ---
 
 ## 🔍 Monitoring Serial Output

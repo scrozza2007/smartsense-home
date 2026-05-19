@@ -1,12 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="SmartSense Home Dashboard - Manage your IoT devices">
     <title>Dashboard - SmartSense Home</title>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=3.0.0">
 </head>
+
 <body>
     <header>
         <div class="container">
@@ -23,7 +25,7 @@
             </div>
         </div>
     </header>
-    
+
     <main class="container">
         <div class="card">
             <div class="card-title">Your Devices</div>
@@ -34,16 +36,16 @@
                 </div>
             </div>
         </div>
-        
+
         <div id="deviceDataContainer">
             <div class="empty-state">
                 <div class="empty-state-icon">👆</div>
                 <h3>Select a device to get started</h3>
-                <p>Click on any device above to view real-time data and send commands</p>
+                <p>Click on any device above to view real-time data</p>
             </div>
         </div>
     </main>
-    
+
     <!-- Add Device Modal -->
     <div id="addDeviceModal" class="modal">
         <div class="modal-content">
@@ -51,19 +53,14 @@
                 <h2 class="modal-title">Add New Device</h2>
                 <button id="closeModal" class="close-modal" aria-label="Close modal">&times;</button>
             </div>
-            
+
             <form id="addDeviceForm">
                 <div class="form-group">
                     <label class="form-label" for="newDeviceName">Device Name</label>
-                    <input 
-                        type="text" 
-                        id="newDeviceName" 
-                        class="form-input" 
-                        placeholder="e.g., Living Room Sensor"
-                        required
-                        autofocus>
+                    <input type="text" id="newDeviceName" class="form-input" placeholder="e.g., Living Room Sensor"
+                        required autofocus>
                 </div>
-                
+
                 <div class="form-group">
                     <label class="form-label" for="newDeviceType">Device Type</label>
                     <select id="newDeviceType" class="form-input">
@@ -73,26 +70,26 @@
                         <option value="Other">Other</option>
                     </select>
                 </div>
-                
+
                 <div class="form-group">
                     <label class="form-label" for="newDeviceDescription">
-                        Description 
+                        Description
                         <span class="text-gray-500 text-sm">(optional)</span>
                     </label>
-                    <textarea 
-                        id="newDeviceDescription" 
-                        class="form-textarea" 
-                        placeholder="e.g., Temperature and humidity sensor with LED control"></textarea>
+                    <textarea id="newDeviceDescription" class="form-textarea"
+                        placeholder="e.g., Temperature and humidity sensor"></textarea>
                 </div>
-                
+
                 <button type="submit" class="btn btn-primary btn-block btn-lg">
                     Add Device
                 </button>
             </form>
         </div>
     </div>
-    
-    <script src="assets/js/api.js"></script>
-    <script src="assets/js/dashboard.js"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="assets/js/api.js?v=1.0.2"></script>
+    <script src="assets/js/dashboard.js?v=1.0.2"></script>
 </body>
+
 </html>

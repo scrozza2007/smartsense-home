@@ -36,6 +36,9 @@ try {
     $database = new Database();
     $pdo = $database->getConnection();
     
+    // Update offline status for all devices
+    updateOfflineDevices($pdo);
+    
     if (!verifyDeviceOwnership($pdo, $deviceId, $userId)) {
         sendResponse(false, null, 'Access denied', 403);
     }
@@ -48,12 +51,14 @@ try {
             sd.unit,
             sd.timestamp
         FROM sensor_data sd
-        WHERE sd.device_id = ?
+        WHERE sd.device_id = :device_id
         ORDER BY sd.timestamp DESC
-        LIMIT ?
+        LIMIT :limit
     ");
     
-    $stmt->execute([$deviceId, $limit]);
+    $stmt->bindValue(':device_id', $deviceId, PDO::PARAM_INT);
+    $stmt->bindValue(':limit', $limit, PDO::PARAM_INT);
+    $stmt->execute();
     $data = $stmt->fetchAll();
     
     foreach ($data as &$row) {

@@ -25,6 +25,9 @@ try {
     $database = new Database();
     $pdo = $database->getConnection();
     
+    // Update offline status for all devices
+    updateOfflineDevices($pdo);
+    
     $stmt = $pdo->prepare("
         SELECT 
             d.id,

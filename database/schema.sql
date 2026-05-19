@@ -69,26 +69,6 @@ CREATE TABLE IF NOT EXISTS sensor_data (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================
--- Table: commands
--- Description: Commands sent to devices
--- ============================================
-CREATE TABLE IF NOT EXISTS commands (
-    id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    device_id INT UNSIGNED NOT NULL,
-    command_type VARCHAR(50) NOT NULL,
-    command_value VARCHAR(255) NOT NULL,
-    status ENUM('pending', 'sent', 'executed', 'failed') DEFAULT 'pending',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    sent_at TIMESTAMP NULL,
-    executed_at TIMESTAMP NULL,
-    error_message TEXT,
-    FOREIGN KEY (device_id) REFERENCES devices(id) ON DELETE CASCADE,
-    INDEX idx_device_id (device_id),
-    INDEX idx_status (status),
-    INDEX idx_device_status (device_id, status)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- ============================================
 -- Table: sessions
 -- Description: User session management
 -- ============================================

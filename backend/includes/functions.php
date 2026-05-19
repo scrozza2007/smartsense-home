@@ -135,6 +135,14 @@ function updateDeviceLastSeen($pdo, $deviceId) {
 }
 
 /**
+ * Set devices offline if they haven't been seen for 2 minutes
+ */
+function updateOfflineDevices($pdo) {
+    $stmt = $pdo->prepare("UPDATE devices SET is_online = 0 WHERE is_online = 1 AND last_seen < DATE_SUB(NOW(), INTERVAL 2 MINUTE)");
+    $stmt->execute();
+}
+
+/**
  * Sanitize input string
  */
 function sanitizeInput($input) {
