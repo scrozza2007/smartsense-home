@@ -1,6 +1,6 @@
 # 🏠 SmartSense Home
 
-> A modern, scalable IoT platform for monitoring and controlling ESP32-based devices through a beautiful web dashboard.
+> A modern, scalable IoT platform for monitoring ESP32-based devices through a beautiful web dashboard.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PHP Version](https://img.shields.io/badge/PHP-8.0%2B-777BB4)](https://www.php.net/)
@@ -12,7 +12,6 @@
 
 **SmartSense Home** is a complete, production-ready IoT platform that enables users to:
 - 📊 Monitor real-time sensor data from ESP32 devices
-- 🎛️ Control IoT devices remotely via intuitive web interface
 - 👥 Manage multiple devices from a single dashboard
 - 🔐 Secure multi-user authentication system
 - 📡 Communicate via REST API (no MQTT broker required)
@@ -36,15 +35,12 @@ Perfect for home automation, environmental monitoring, smart sensors, and IoT pr
 - 📱 Fully responsive design
 - ⚡ Real-time data updates
 - 📊 Data visualization (tables + graphs)
-- 🎛️ Device control interface
 - 🌙 No frameworks - pure vanilla JavaScript
 
 ### ESP32
 - 📡 WiFi connectivity
 - 🔄 Automatic reconnection
 - 📤 Batch data transmission
-- 📥 Command polling & execution
-- 💡 Built-in LED control example
 - 🌡️ DHT22 sensor support (optional)
 
 ---
@@ -141,12 +137,6 @@ smartsense-home/
    - Historical data in table below
    - Auto-refreshes every 10 seconds
 
-4. **Send Commands**
-   - Select command type (LED, RELAY, etc.)
-   - Enter value (ON, OFF, TOGGLE)
-   - Click "Send"
-   - ESP32 executes command within seconds
-
 ### ESP32 Device
 
 **Configuration:**
@@ -159,8 +149,6 @@ const char* DEVICE_TOKEN = "your_device_token_from_dashboard";
 
 **Features:**
 - Sends sensor data every 30 seconds (configurable)
-- Polls for commands every 5 seconds (configurable)
-- Built-in LED control on GPIO8
 - Automatic WiFi reconnection
 - Detailed serial output for debugging
 
@@ -177,12 +165,9 @@ const char* DEVICE_TOKEN = "your_device_token_from_dashboard";
 - `GET /api/devices/list` - List user devices
 - `POST /api/devices/create` - Add new device
 - `GET /api/devices/data` - Get device data
-- `POST /api/devices/command` - Send command
 
 ### ESP32 Communication
 - `POST /api/device/send_data` - Submit sensor data
-- `GET /api/device/get_commands` - Poll for commands
-- `POST /api/device/update_command` - Update command status
 
 📖 **Full API documentation:** [docs/API.md](docs/API.md)
 
@@ -227,13 +212,6 @@ sensor_data
 ├── unit
 └── timestamp
 
-commands
-├── id
-├── device_id (FK → devices)
-├── command_type
-├── command_value
-├── status (pending/executed/failed)
-└── created_at
 ```
 
 ---
@@ -269,12 +247,12 @@ Clean authentication interface with registration option.
 ### Dashboard
 ![Dashboard Preview](https://via.placeholder.com/800x400/667eea/ffffff?text=SmartSense+Dashboard)
 
-*Device cards, real-time data, command controls*
+*Device cards and real-time data*
 
 ### Device Data View
-![Data View](https://via.placeholder.com/800x400/10b981/ffffff?text=Sensor+Data+%26+Commands)
+![Data View](https://via.placeholder.com/800x400/10b981/ffffff?text=Sensor+Data)
 
-*Latest values, historical data table, command interface*
+*Latest values and historical data table*
 
 ---
 
@@ -306,8 +284,6 @@ curl -X GET http://localhost/smartsense-home/backend/api/devices/list.php \
 3. Verify:
    - WiFi connection ✓
    - Data sending (HTTP 201) ✓
-   - Command polling ✓
-   - LED control ✓
 
 ---
 
@@ -331,21 +307,10 @@ custom["sensor_value"] = String(analogRead(A0));
 custom["unit"] = "%";
 ```
 
-### Add New Command Type
-
-```cpp
-// In executeCommand()
-} else if (type == "RELAY") {
-    digitalWrite(RELAY_PIN, value == "ON" ? HIGH : LOW);
-    Serial.println("✓ Relay controlled");
-}
-```
-
 ### Change Update Intervals
 
 ```cpp
 const unsigned long DATA_SEND_INTERVAL = 60000;  // 1 minute
-const unsigned long COMMAND_CHECK_INTERVAL = 10000;  // 10 seconds
 ```
 
 ---

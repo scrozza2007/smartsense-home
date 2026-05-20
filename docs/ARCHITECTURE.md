@@ -7,93 +7,43 @@ Complete technical documentation of the system architecture.
 ## 📐 System Overview
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                        USER LAYER                            │
+┌────────────────────────────────────────────────────────────┐
+│                        USER LAYER                          │
 │  ┌──────────────┐    ┌──────────────┐    ┌──────────────┐  │
 │  │ Web Browser  │    │ Mobile App   │    │  ESP32 IoT   │  │
 │  │  (Desktop)   │    │  (Future)    │    │   Device     │  │
 │  └──────┬───────┘    └──────┬───────┘    └──────┬───────┘  │
-└─────────┼──────────────────┼──────────────────┼────────────┘
-          │                  │                  │
-          │ HTTP/HTTPS       │                  │ HTTP
-          │                  │                  │
-┌─────────▼──────────────────▼──────────────────▼────────────┐
-│                    APPLICATION LAYER                         │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │           Apache Web Server (XAMPP)                   │  │
-│  │  ┌────────────────┐         ┌────────────────┐      │  │
-│  │  │   Frontend     │         │   Backend      │      │  │
-│  │  │ (HTML/CSS/JS)  │◄───────►│  (PHP 8+ API)  │      │  │
-│  │  └────────────────┘         └────────┬───────┘      │  │
-│  └──────────────────────────────────────┼──────────────┘  │
+└─────────┼───────────────────┼───────────────────┼──────────┘
+          │                   │                   │
+          │ HTTP/HTTPS        │                   │ HTTP
+          │                   │                   │
+┌─────────▼───────────────────▼───────────────────▼─────────┐
+│                    APPLICATION LAYER                      │
+│  ┌──────────────────────────────────────────────────────┐ │
+│  │           Apache Web Server (XAMPP)                  │ │
+│  │  ┌────────────────┐         ┌────────────────┐       │ │
+│  │  │   Frontend     │         │   Backend      │       │ │
+│  │  │ (HTML/CSS/JS)  │◄───────►│  (PHP 8+ API)  │       │ │
+│  │  └────────────────┘         └────────┬───────┘       │ │
+│  └──────────────────────────────────────┼───────────────┘ │
 └─────────────────────────────────────────┼─────────────────┘
                                           │
                                           │ PDO
                                           │
 ┌─────────────────────────────────────────▼─────────────────┐
-│                      DATA LAYER                            │
+│                      DATA LAYER                           │
 │  ┌──────────────────────────────────────────────────────┐ │
 │  │           MySQL Database (InnoDB Engine)             │ │
-│  │  ┌──────┐  ┌────────┐  ┌─────────────┐  ┌────────┐ │ │
-│  │  │Users │  │Devices │  │Sensor Data  │  │Commands│ │ │
-│  │  └──────┘  └────────┘  └─────────────┘  └────────┘ │ │
+│  │        ┌────────┐  ┌────────┐  ┌─────────────┐       │ │
+│  │        │  Users │  │ Devices│  │  Sensor Data│       │ │
+│  │        └────────┘  └────────┘  └─────────────┘       │ │
 │  └──────────────────────────────────────────────────────┘ │
-└────────────────────────────────────────────────────────────┘
+└───────────────────────────────────────────────────────────┘
 ```
 
 ---
 
 ## 🔄 Data Flow Architecture
-
-### User → Device Command Flow
-
-```
-[User Dashboard]
-    │
-    │ 1. Click "Send Command"
-    │    (LED = ON)
-    ▼
-[JavaScript/AJAX]
-    │
-    │ 2. POST /api/devices/command.php
-    │    {device_id, command_type, command_value}
-    ▼
-[PHP Backend API]
-    │
-    │ 3. Validate session
-    │ 4. Verify device ownership
-    │ 5. Insert into commands table
-    │    (status = 'pending')
-    ▼
-[MySQL Database]
-    │
-    │ 6. Command stored
-    ▼
-[ESP32 Device]
-    │
-    │ 7. Polls every 5s:
-    │    GET /api/device/get_commands.php
-    │    (Device-Token header)
-    ▼
-[PHP Backend API]
-    │
-    │ 8. Validate device token
-    │ 9. Fetch pending commands
-    │    WHERE status='pending'
-    ▼
-[ESP32 Device]
-    │
-    │ 10. Receives command JSON
-    │ 11. Executes (digitalWrite LED)
-    │ 12. POST /api/device/update_command.php
-    │     {command_id, status:'executed'}
-    ▼
-[MySQL Database]
-    │
-    │ 13. Update command status
-    ▼
-✅ [Command Complete]
-```
 
 ### Device → Dashboard Data Flow
 
@@ -101,7 +51,7 @@ Complete technical documentation of the system architecture.
 [ESP32 Device]
     │
     │ 1. Read sensors
-    │    (temperature, humidity, LED status)
+    │    (temperature, humidity, pressure, etc.)
     ▼
 [Arduino Code]
     │
@@ -188,22 +138,6 @@ Complete technical documentation of the system architecture.
 │ timestamp       │
 └─────────────────┘
        │
-       │ 1:N
-       │
-       ▼
-┌─────────────────┐
-│   commands      │
-├─────────────────┤
-│ id (PK)         │
-│ device_id (FK)  ├─────┐
-│ command_type    │     │
-│ command_value   │     │ 1:N
-│ status          │     │
-│ created_at      │     │
-│ executed_at     │     │
-└─────────────────┘     │
-                        │
-                        └─────► Device commands
 ```
 
 ### Table Relationships
@@ -211,7 +145,6 @@ Complete technical documentation of the system architecture.
 ```sql
 users (1) ──────< devices (N)
 devices (1) ────< sensor_data (N)
-devices (1) ────< commands (N)
 ```
 
 ### Indexes Strategy
@@ -233,12 +166,6 @@ devices (1) ────< commands (N)
 - INDEX: `device_id` (for device data queries)
 - INDEX: `timestamp` (for time-range queries)
 - COMPOSITE: `(device_id, timestamp)` (optimized device+time queries)
-
-**commands:**
-- PRIMARY: `id`
-- INDEX: `device_id` (for device commands)
-- INDEX: `status` (for pending commands)
-- COMPOSITE: `(device_id, status)` (optimized polling)
 
 ---
 
@@ -373,12 +300,9 @@ Resource: Devices (User)
 GET    /api/devices/list     List user devices
 POST   /api/devices/create   Add device
 GET    /api/devices/data     Get device data
-POST   /api/devices/command  Send command
 
 Resource: Devices (ESP32)
 POST   /api/device/send_data       Submit readings
-GET    /api/device/get_commands    Poll commands
-POST   /api/device/update_command  Update status
 ```
 
 ### API Response Format
@@ -445,25 +369,7 @@ POST   /api/device/update_command  Update status
 │ CHECK_TIMER  │
 └────┬─────────┘
      │
-     ├──► Data Timer? ──► SEND_DATA ──┐
-     │                                 │
-     └──► Cmd Timer?  ──► POLL_CMD ───┤
-                                       │
-                           ┌───────────┘
-                           │
-                           ▼
-                    ┌──────────────┐
-                    │  EXECUTE     │
-                    │  COMMAND     │
-                    └──────┬───────┘
-                           │
-                           ▼
-                    ┌──────────────┐
-                    │   UPDATE     │
-                    │   STATUS     │
-                    └──────┬───────┘
-                           │
-                           └──► Continue loop
+     └──► Data Timer? ──► SEND_DATA ──► Continue loop
 ```
 
 ### Memory Layout
@@ -505,8 +411,6 @@ INDEX idx_user_id ON devices(user_id);
 -- Fast data retrieval
 INDEX idx_device_timestamp ON sensor_data(device_id, timestamp);
 
--- Fast command polling
-INDEX idx_device_status ON commands(device_id, status);
 ```
 
 **Query Optimization:**
@@ -562,7 +466,7 @@ HTTPClient http;  // Global scope
 - **Users:** ~1000 (XAMPP default)
 - **Devices per user:** ~50 (practical)
 - **Data points per device:** Unlimited (30-day retention recommended)
-- **Concurrent ESP32 connections:** ~50 (HTTP polling)
+- **Concurrent ESP32 connections:** ~50 (HTTP requests)
 
 ### Scaling Strategies
 

@@ -224,11 +224,6 @@ Starting main loop...
 Sending: {"readings":[{"sensor_type":"temperature","sensor_value":"22.5","unit":"°C"},...]}
 HTTP Response code: 201
 Response: {"success":true,"message":"Data received successfully"...}
-
---- Received Commands ---
-Count: 1
-Executing: LED = ON
-✓ LED turned ON
 ```
 
 ---
@@ -346,30 +341,12 @@ float readHumidity() {
 
 ---
 
-## 💡 Testing LED Control
-
-1. Open web dashboard
-2. Select your device
-3. Scroll to "Send Command"
-4. Select: `LED`
-5. Enter: `ON`
-6. Click "Send"
-7. Watch ESP32 built-in LED turn on!
-
-**Available LED Commands:**
-- `ON` - Turn LED on
-- `OFF` - Turn LED off
-- `TOGGLE` - Toggle LED state
-
----
-
 ## 🔄 Customizing Data Send Interval
 
 Modify timing constants:
 
 ```cpp
 const unsigned long DATA_SEND_INTERVAL = 30000;  // 30 seconds
-const unsigned long COMMAND_CHECK_INTERVAL = 5000;  // 5 seconds
 ```
 
 **Recommended values:**
@@ -452,10 +429,9 @@ light["unit"] = "%";
 1. ✅ Upload code to ESP32
 2. ✅ Verify WiFi connection
 3. ✅ Check data appears in dashboard
-4. ✅ Test LED commands
-5. 📝 Add more sensors
-6. 🔄 Customize for your project
-7. 🚀 Deploy to production
+4. 📝 Add more sensors
+5. 🔄 Customize for your project
+6. 🚀 Deploy to production
 
 ---
 
@@ -467,7 +443,6 @@ light["unit"] = "%";
 |---------|---------|
 | `WiFi connected!` | ✅ Successfully connected to WiFi |
 | `HTTP Response code: 201` | ✅ Data sent successfully |
-| `Commands retrieved` | ✅ Checked for commands |
 | `WiFi connection failed!` | ❌ Can't connect to WiFi |
 | `Error sending data. Code: -1` | ❌ Can't reach server |
 | `Invalid device token` | ❌ Token incorrect |
