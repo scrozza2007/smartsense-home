@@ -57,6 +57,15 @@ const byte DNS_PORT = 53;
 const char* AP_NAME = "SmartSense-Setup";
 
 // ============================================
+// FUNCTION DECLARATIONS
+// ============================================
+
+void scanForServer();
+void startCaptivePortal();
+bool connectToWiFi();
+void sendSensorData();
+
+// ============================================
 // CAPTIVE PORTAL HTML (RENEWED)
 // ============================================
 const char* htmlPage = R"=====(
@@ -73,6 +82,8 @@ const char* htmlPage = R"=====(
             --glass-border: rgba(255, 255, 255, 0.1);
             --primary: #3b82f6;
             --primary-hover: #2563eb;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
             --text-main: #f8fafc;
             --text-muted: #94a3b8;
         }
@@ -140,6 +151,10 @@ const char* htmlPage = R"=====(
         }
         button:hover { transform: translateY(-2px); box-shadow: 0 10px 20px -10px rgba(99, 102, 241, 0.6); }
         button:active { transform: translateY(0); }
+        .danger-zone { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--glass-border); }
+        .danger-zone p { margin-bottom: 12px; line-height: 1.45; }
+        .danger-button { background: linear-gradient(135deg, var(--danger), #f97316); }
+        .danger-button:hover { box-shadow: 0 10px 20px -10px rgba(239, 68, 68, 0.65); }
         .footer { margin-top: 25px; text-align: center; font-size: 12px; color: var(--text-muted); opacity: 0.7; }
     </style>
 </head>
@@ -164,6 +179,12 @@ const char* htmlPage = R"=====(
             </div>
             <button type="submit">Connect Device</button>
         </form>
+        <div class="danger-zone">
+            <p>Delete saved WiFi, token and server settings from this ESP32.</p>
+            <form action="/clear" method="POST" onsubmit="return confirm('Delete all saved SmartSense credentials from this ESP32?');">
+                <button class="danger-button" type="submit">Clear Saved Credentials</button>
+            </form>
+        </div>
         <div class="footer">Powered by SmartSense Home</div>
     </div>
 </body>
@@ -337,6 +358,21 @@ void startCaptivePortal() {
         String responseHtml = "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'><style>body{background:#0f172a;color:#f8fafc;font-family:sans-serif;text-align:center;padding:50px;}h2{color:#3b82f6;}</style></head><body><h2>Settings Saved!</h2><p>Device is restarting and will try to connect to <b>" + new_ssid + "</b>.</p></body></html>";
         server.send(200, "text/html", responseHtml);
         
+        delay(2000);
+        ESP.restart();
+    });
+
+    server.on("/clear", HTTP_POST, []() {
+        preferences.clear();
+
+        wifi_ssid = "";
+        wifi_password = "";
+        device_token = "";
+        server_ip = "";
+
+        String responseHtml = "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'><style>body{background:#0f172a;color:#f8fafc;font-family:sans-serif;text-align:center;padding:50px;}h2{color:#ef4444;}</style></head><body><h2>Credentials Deleted</h2><p>Saved WiFi, token and server settings were removed. Device is restarting in setup mode.</p></body></html>";
+        server.send(200, "text/html", responseHtml);
+
         delay(2000);
         ESP.restart();
     });
