@@ -7,16 +7,18 @@
     <meta name="description"
         content="SmartSense Home - Modern IoT platform for monitoring and controlling ESP32 devices">
     <title>Sign in to SmartSense Home</title>
-    <link rel="stylesheet" href="assets/css/style.css?v=3.0.0">
+    <meta name="color-scheme" content="light dark">
+    <link rel="stylesheet" href="assets/css/style.css?v=4.0.0">
 </head>
 
-<body>
+<body class="auth-page">
     <div class="auth-container">
         <div class="auth-card">
-            <div class="auth-title">SmartSense Home</div>
+            <div class="auth-brand" aria-hidden="true"></div>
+            <h1 class="auth-title">SmartSense Home</h1>
             <div class="auth-subtitle">Monitor and control your IoT devices from anywhere</div>
 
-            <div id="message" style="display: none;"></div>
+            <div id="message" role="status" aria-live="polite" hidden></div>
 
             <form id="loginForm">
                 <div class="form-group">

@@ -6,17 +6,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="SmartSense Home Dashboard - Manage your IoT devices">
     <title>Dashboard - SmartSense Home</title>
-    <link rel="stylesheet" href="assets/css/style.css?v=3.0.0">
+    <meta name="color-scheme" content="light dark">
+    <link rel="stylesheet" href="assets/css/style.css?v=4.0.0">
 </head>
 
-<body>
+<body class="dashboard-page">
     <header>
         <div class="container">
             <div class="header-content">
-                <div class="logo">SmartSense Home</div>
+                <div class="logo">
+                    <span class="logo-mark" aria-hidden="true"></span>
+                    <span>SmartSense Home</span>
+                </div>
                 <div class="user-info">
                     <button id="addDeviceBtn" class="btn btn-primary btn-sm">
-                        <span>+ Add Device</span>
+                        <span>+ Add device</span>
                     </button>
                     <button id="logoutBtn" class="btn btn-secondary btn-sm">
                         <span>Sign out</span>
@@ -28,18 +32,22 @@
 
     <main class="container">
         <div class="card">
-            <div class="card-title">Your Devices</div>
+            <h1 class="card-title">Your devices</h1>
             <div id="devicesContainer" class="devices-grid">
                 <div class="loading">
-                    <div class="spinner"></div>
-                    <p style="margin-top: 16px;">Loading devices...</p>
+                    <div class="spinner" aria-hidden="true"></div>
+                    <p class="loading-label">Loading devices...</p>
                 </div>
             </div>
         </div>
 
         <div id="deviceDataContainer">
             <div class="empty-state">
-                <div class="empty-state-icon">👆</div>
+                <div class="empty-state-icon" aria-hidden="true">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 4v16M4 12h16" stroke-linecap="round" stroke-width="1.7"/>
+                    </svg>
+                </div>
                 <h3>Select a device to get started</h3>
                 <p>Click on any device above to view real-time data</p>
             </div>
@@ -47,10 +55,10 @@
     </main>
 
     <!-- Add Device Modal -->
-    <div id="addDeviceModal" class="modal">
+    <div id="addDeviceModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="addDeviceTitle" aria-hidden="true">
         <div class="modal-content">
             <div class="modal-header">
-                <h2 class="modal-title">Add New Device</h2>
+                <h2 id="addDeviceTitle" class="modal-title">Add new device</h2>
                 <button id="closeModal" class="close-modal" aria-label="Close modal">&times;</button>
             </div>
 
@@ -73,8 +81,7 @@
 
                 <div class="form-group">
                     <label class="form-label" for="newDeviceDescription">
-                        Description
-                        <span class="text-gray-500 text-sm">(optional)</span>
+                        Description <span class="text-muted text-sm">(optional)</span>
                     </label>
                     <textarea id="newDeviceDescription" class="form-textarea"
                         placeholder="e.g., Temperature and humidity sensor"></textarea>

@@ -102,7 +102,7 @@ function showAlert(message, type = 'info') {
 }
 
 function showLoading(element) {
-    element.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+    element.innerHTML = '<div class="loading"><div class="spinner" aria-hidden="true"></div><p class="loading-label">Loading data...</p></div>';
 }
 
 function formatDate(dateString) {

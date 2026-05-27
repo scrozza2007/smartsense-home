@@ -25,6 +25,7 @@ async function handleLogin(e) {
     const username = document.getElementById('username').value.trim();
     const password = document.getElementById('password').value;
     const submitBtn = e.target.querySelector('button[type="submit"]');
+    const originalText = submitBtn.textContent;
     const messageDiv = document.getElementById('message');
     
     if (!username || !password) {
@@ -50,7 +51,7 @@ async function handleLogin(e) {
         showMessage(error.message || 'Login failed', 'error', messageDiv);
     } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Login';
+        submitBtn.textContent = originalText;
     }
 }
 
@@ -62,6 +63,7 @@ async function handleRegister(e) {
     const password = document.getElementById('password').value;
     const confirmPassword = document.getElementById('confirmPassword').value;
     const submitBtn = e.target.querySelector('button[type="submit"]');
+    const originalText = submitBtn.textContent;
     const messageDiv = document.getElementById('message');
     
     if (!username || !email || !password || !confirmPassword) {
@@ -97,12 +99,12 @@ async function handleRegister(e) {
         showMessage(error.message || 'Registration failed', 'error', messageDiv);
     } finally {
         submitBtn.disabled = false;
-        submitBtn.textContent = 'Create Account';
+        submitBtn.textContent = originalText;
     }
 }
 
 function showMessage(message, type, container) {
     container.className = `alert alert-${type}`;
     container.textContent = message;
-    container.style.display = 'block';
+    container.hidden = false;
 }

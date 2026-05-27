@@ -9,7 +9,20 @@
 let currentDeviceId = null;
 let dataRefreshInterval = null;
 
-// Removed duplicate DOMContentLoaded - already added below with modal improvements
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[character]);
+}
+
+const emptyIcons = {
+    device: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="6" y="3.5" width="12" height="17" rx="3" stroke-width="1.7"/><path d="M10 17.2h4" stroke-linecap="round" stroke-width="1.7"/></svg>',
+    data: '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4.5 19.5h15M7 16V9m5 7V5m5 11v-4" stroke-linecap="round" stroke-width="1.7"/></svg>'
+};
 
 async function loadDevices() {
     try {
@@ -29,7 +42,7 @@ function displayDevices(devices) {
     if (devices.length === 0) {
         container.innerHTML = `
             <div class="empty-state">
-                <div class="empty-state-icon">📱</div>
+                <div class="empty-state-icon" aria-hidden="true">${emptyIcons.device}</div>
                 <h3>No devices yet</h3>
                 <p>Add your first ESP32 device to get started</p>
             </div>
@@ -38,31 +51,36 @@ function displayDevices(devices) {
     }
 
     container.innerHTML = devices.map(device => `
-        <div class="device-card ${currentDeviceId === device.id ? 'active' : ''}" 
-             onclick="selectDevice(${device.id})">
+        <div class="device-card ${currentDeviceId === device.id ? 'active' : ''}" data-device-id="${Number(device.id)}"
+             role="button" tabindex="0" aria-pressed="${currentDeviceId === device.id}"
+             aria-label="View ${escapeHTML(device.device_name)} sensor data">
             <div class="device-header">
-                <div class="device-name">${device.device_name}</div>
+                <div class="device-name">${escapeHTML(device.device_name)}</div>
                 <span class="device-status ${device.is_online ? 'status-online' : 'status-offline'}">
                     ${device.is_online ? 'Online' : 'Offline'}
                 </span>
             </div>
-            <div class="device-type">${device.device_type}</div>
-            <div class="device-description">${device.description || 'No description'}</div>
-            <div style="margin-top: 0.75rem; font-size: 0.75rem; color: var(--text-secondary);">
+            <div class="device-type">${escapeHTML(device.device_type)}</div>
+            <div class="device-description">${escapeHTML(device.description || 'No description')}</div>
+            <div class="device-meta">
                 ${device.last_seen ? 'Last seen: ' + getTimeSince(device.last_seen) : 'Never connected'}
             </div>
         </div>
     `).join('');
 }
 
-function selectDevice(deviceId) {
+function selectDevice(deviceId, selectedCard) {
     currentDeviceId = deviceId;
 
     document.querySelectorAll('.device-card').forEach(card => {
         card.classList.remove('active');
+        card.setAttribute('aria-pressed', 'false');
     });
 
-    event.currentTarget.classList.add('active');
+    if (selectedCard) {
+        selectedCard.classList.add('active');
+        selectedCard.setAttribute('aria-pressed', 'true');
+    }
 
     loadDeviceData(deviceId);
 
@@ -96,7 +114,7 @@ function displayDeviceData(data) {
     if (data.data.length === 0) {
         container.innerHTML = `
             <div class="empty-state">
-                <div class="empty-state-icon">📊</div>
+                <div class="empty-state-icon" aria-hidden="true">${emptyIcons.data}</div>
                 <h3>No data yet</h3>
                 <p>Waiting for data from device...</p>
             </div>
@@ -113,17 +131,17 @@ function displayDeviceData(data) {
 
     let html = `
         <div class="card">
-            <div class="card-title" style="display: flex; justify-content: center; width: 100%; text-align: center;">Latest Readings</div>
-            <div style="display: flex; justify-content: center; flex-wrap: wrap; gap: 25px; margin-bottom: 0; width: 100%;">
+            <div class="card-title section-title-centered">Latest readings</div>
+            <div class="readings-grid">
                 ${Object.values(latestValues).map(item => `
-                    <div class="value-card" style="min-width: 280px; max-width: 350px; flex: 1;">
+                    <div class="value-card">
                         <div class="value-text">
-                            ${item.sensor_value}${item.unit ? '<span style="font-size: 1.25rem; font-weight: 500; color: var(--text-muted); margin-left: 4px;">' + item.unit + '</span>' : ''}
+                            ${escapeHTML(item.sensor_value)}${item.unit ? '<span class="value-unit">' + escapeHTML(item.unit) + '</span>' : ''}
                         </div>
                         <div class="value-label">
-                            ${item.sensor_type.toUpperCase()}
+                            ${escapeHTML(item.sensor_type.toUpperCase())}
                         </div>
-                        <div style="color: var(--text-muted); font-size: 0.8rem; margin-top: 8px;">
+                        <div class="value-updated">
                             Updated ${getTimeSince(item.timestamp)}
                         </div>
                     </div>
@@ -131,26 +149,26 @@ function displayDeviceData(data) {
             </div>
         </div>
         
-        <div style="display: flex; flex-wrap: wrap; gap: 25px; width: 100%; margin-top: 25px;">
-            <div class="card" style="flex: 1; min-width: 320px; margin-bottom: 0;">
-                <div class="card-title" style="display: flex; justify-content: space-between; align-items: center;">
+        <div class="charts-grid">
+            <div class="card">
+                <div class="card-title">
                     <span>Temperature History (°C)</span>
-                    <button class="btn btn-secondary btn-sm" onclick="if(currentDeviceId) loadDeviceData(currentDeviceId)">
-                        <span>↻</span>
+                    <button class="btn btn-secondary btn-sm icon-button refresh-data" aria-label="Refresh temperature data">
+                        <span aria-hidden="true">↻</span>
                     </button>
                 </div>
-                <div style="position: relative; height: 260px; width: 100%;">
+                <div class="chart-frame">
                     <canvas id="tempChart"></canvas>
                 </div>
             </div>
-            <div class="card" style="flex: 1; min-width: 320px; margin-bottom: 0;">
-                <div class="card-title" style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="card">
+                <div class="card-title">
                     <span>Humidity History (%)</span>
-                    <button class="btn btn-secondary btn-sm" onclick="if(currentDeviceId) loadDeviceData(currentDeviceId)">
-                        <span>↻</span>
+                    <button class="btn btn-secondary btn-sm icon-button refresh-data" aria-label="Refresh humidity data">
+                        <span aria-hidden="true">↻</span>
                     </button>
                 </div>
-                <div style="position: relative; height: 260px; width: 100%;">
+                <div class="chart-frame">
                     <canvas id="humidityChart"></canvas>
                 </div>
             </div>
@@ -170,6 +188,13 @@ function formatTimeLabel(dateString) {
 }
 
 function initCharts(sensorData) {
+    const theme = getComputedStyle(document.documentElement);
+    const accent = theme.getPropertyValue('--accent').trim();
+    const textMuted = theme.getPropertyValue('--text-muted').trim();
+    const border = theme.getPropertyValue('--border').trim();
+    const surface = theme.getPropertyValue('--surface-strong').trim();
+    const textMain = theme.getPropertyValue('--text-main').trim();
+
     // Reverse the data to show it chronologically (oldest to newest)
     const tempData = sensorData
         .filter(item => item.sensor_type.toLowerCase().includes('temp'))
@@ -192,14 +217,14 @@ function initCharts(sensorData) {
                 datasets: [{
                     label: 'Temperature (°C)',
                     data: tempData.map(item => parseFloat(item.sensor_value)),
-                    borderColor: '#ec4899',
-                    backgroundColor: 'rgba(236, 72, 153, 0.05)',
+                    borderColor: accent,
+                    backgroundColor: 'rgba(86, 105, 216, 0.08)',
                     borderWidth: 2.5,
                     fill: true,
                     tension: 0.4,
                     pointRadius: 3,
-                    pointBackgroundColor: '#ec4899',
-                    pointBorderColor: 'rgba(255, 255, 255, 0.8)',
+                    pointBackgroundColor: accent,
+                    pointBorderColor: surface,
                     pointHoverRadius: 5
                 }]
             },
@@ -209,23 +234,23 @@ function initCharts(sensorData) {
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        backgroundColor: 'rgba(15, 23, 42, 0.95)',
-                        titleColor: '#f8fafc',
-                        bodyColor: '#f8fafc',
-                        borderColor: 'rgba(255, 255, 255, 0.1)',
+                        backgroundColor: surface,
+                        titleColor: textMain,
+                        bodyColor: textMain,
+                        borderColor: border,
                         borderWidth: 1,
                         padding: 10,
-                        cornerRadius: 8
+                        cornerRadius: 10
                     }
                 },
                 scales: {
                     x: {
-                        grid: { color: 'rgba(255, 255, 255, 0.03)' },
-                        ticks: { color: '#cbd5e1', font: { family: "'Inter', sans-serif", size: 11, weight: '500' } }
+                        grid: { color: border },
+                        ticks: { color: textMuted, font: { family: "'Inter', sans-serif", size: 11, weight: '500' } }
                     },
                     y: {
-                        grid: { color: 'rgba(255, 255, 255, 0.03)' },
-                        ticks: { color: '#cbd5e1', font: { family: "'Inter', sans-serif", size: 11, weight: '500' } }
+                        grid: { color: border },
+                        ticks: { color: textMuted, font: { family: "'Inter', sans-serif", size: 11, weight: '500' } }
                     }
                 }
             }
@@ -242,14 +267,14 @@ function initCharts(sensorData) {
                 datasets: [{
                     label: 'Humidity (%)',
                     data: humidityData.map(item => parseFloat(item.sensor_value)),
-                    borderColor: '#3b82f6',
-                    backgroundColor: 'rgba(59, 130, 246, 0.05)',
+                    borderColor: accent,
+                    backgroundColor: 'rgba(86, 105, 216, 0.08)',
                     borderWidth: 2.5,
                     fill: true,
                     tension: 0.4,
                     pointRadius: 3,
-                    pointBackgroundColor: '#3b82f6',
-                    pointBorderColor: 'rgba(255, 255, 255, 0.8)',
+                    pointBackgroundColor: accent,
+                    pointBorderColor: surface,
                     pointHoverRadius: 5
                 }]
             },
@@ -259,24 +284,24 @@ function initCharts(sensorData) {
                 plugins: {
                     legend: { display: false },
                     tooltip: {
-                        backgroundColor: 'rgba(15, 23, 42, 0.95)',
-                        titleColor: '#f8fafc',
-                        bodyColor: '#f8fafc',
-                        borderColor: 'rgba(255, 255, 255, 0.1)',
+                        backgroundColor: surface,
+                        titleColor: textMain,
+                        bodyColor: textMain,
+                        borderColor: border,
                         borderWidth: 1,
                         padding: 10,
-                        cornerRadius: 8
+                        cornerRadius: 10
                     }
                 },
                 scales: {
                     x: {
-                        grid: { color: 'rgba(255, 255, 255, 0.03)' },
-                        ticks: { color: '#cbd5e1', font: { family: "'Inter', sans-serif", size: 11, weight: '500' } }
+                        grid: { color: border },
+                        ticks: { color: textMuted, font: { family: "'Inter', sans-serif", size: 11, weight: '500' } }
                     },
                     y: {
-                        grid: { color: 'rgba(255, 255, 255, 0.03)' },
+                        grid: { color: border },
                         ticks: { 
-                            color: '#cbd5e1', 
+                            color: textMuted,
                             stepSize: 0.5,
                             font: { family: "'Inter', sans-serif", size: 11, weight: '500' } 
                         }
@@ -290,7 +315,9 @@ function initCharts(sensorData) {
 
 
 function openAddDeviceModal() {
-    document.getElementById('addDeviceModal').classList.add('active');
+    const modal = document.getElementById('addDeviceModal');
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
     // Focus on first input
     setTimeout(() => {
         document.getElementById('newDeviceName').focus();
@@ -298,7 +325,9 @@ function openAddDeviceModal() {
 }
 
 function closeAddDeviceModal() {
-    document.getElementById('addDeviceModal').classList.remove('active');
+    const modal = document.getElementById('addDeviceModal');
+    modal.classList.remove('active');
+    modal.setAttribute('aria-hidden', 'true');
     document.getElementById('addDeviceForm').reset();
 }
 
@@ -310,6 +339,27 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('addDeviceBtn').addEventListener('click', openAddDeviceModal);
     document.getElementById('closeModal').addEventListener('click', closeAddDeviceModal);
     document.getElementById('addDeviceForm').addEventListener('submit', handleAddDevice);
+
+    document.getElementById('devicesContainer').addEventListener('click', function (e) {
+        const card = e.target.closest('.device-card');
+        if (card) {
+            selectDevice(Number(card.dataset.deviceId), card);
+        }
+    });
+
+    document.getElementById('devicesContainer').addEventListener('keydown', function (e) {
+        const card = e.target.closest('.device-card');
+        if (card && (e.key === 'Enter' || e.key === ' ')) {
+            e.preventDefault();
+            selectDevice(Number(card.dataset.deviceId), card);
+        }
+    });
+
+    document.getElementById('deviceDataContainer').addEventListener('click', function (e) {
+        if (e.target.closest('.refresh-data') && currentDeviceId) {
+            loadDeviceData(currentDeviceId);
+        }
+    });
 
     // Close modal on backdrop click
     document.getElementById('addDeviceModal').addEventListener('click', function (e) {
@@ -369,28 +419,31 @@ async function handleAddDevice(e) {
 function showTokenModal(token, deviceName) {
     const modal = document.createElement('div');
     modal.className = 'modal active';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'tokenModalTitle');
     modal.innerHTML = `
-        <div class="modal-content" style="max-width: 600px;">
+        <div class="modal-content modal-wide">
             <div class="modal-header">
-                <h2 class="modal-title">✓ Device Added Successfully!</h2>
-                <button onclick="this.closest('.modal').remove()" class="close-modal">&times;</button>
+                <h2 id="tokenModalTitle" class="modal-title">Device added successfully</h2>
+                <button type="button" class="close-modal token-close" aria-label="Close modal">&times;</button>
             </div>
-            <div style="margin-bottom: 20px;">
-                <div class="alert alert-success" style="margin-bottom: 16px;">
-                    "${deviceName}" has been added to your devices
+            <div class="token-body">
+                <div class="alert alert-success">
+                    "${escapeHTML(deviceName)}" has been added to your devices
                 </div>
-                <p style="color: var(--text-muted); margin-bottom: 16px; font-size: 0.9375rem;">
+                <p class="token-description">
                     Save this device token for your ESP32 configuration. You won't be able to see it again!
                 </p>
-                <div style="background: rgba(0,0,0,0.3); border: 1px solid var(--glass-border); border-radius: var(--radius-md); padding: 16px; font-family: 'Courier New', monospace; font-size: 0.875rem; word-break: break-all; color: var(--primary-color);">
-                    ${token}
+                <div class="token-code">
+                    ${escapeHTML(token)}
                 </div>
             </div>
-            <div style="display: flex; gap: 12px;">
-                <button onclick="navigator.clipboard.writeText('${token}').then(() => showAlert('Token copied to clipboard!', 'success'))" class="btn btn-primary" style="flex: 1;">
+            <div class="modal-actions">
+                <button type="button" class="btn btn-primary token-copy">
                     Copy Token
                 </button>
-                <button onclick="this.closest('.modal').remove()" class="btn btn-secondary">
+                <button type="button" class="btn btn-secondary token-close">
                     Close
                 </button>
             </div>
@@ -398,8 +451,13 @@ function showTokenModal(token, deviceName) {
     `;
     document.body.appendChild(modal);
 
-    // Auto focus on copy button
-    modal.querySelector('.btn-primary').focus();
+    modal.querySelectorAll('.token-close').forEach(button => {
+        button.addEventListener('click', () => modal.remove());
+    });
+    modal.querySelector('.token-copy').addEventListener('click', () => {
+        navigator.clipboard.writeText(token).then(() => showAlert('Token copied to clipboard!', 'success'));
+    });
+    modal.querySelector('.token-copy').focus();
 }
 
 async function handleLogout() {
